@@ -72,6 +72,13 @@ partial class ModelContext
 
                 context.NotifyChanges(NewEntity.GetType(), [NewEntity]);
             }
+            else if (oldEntityStatus == EntityStatus.Added && ReferenceEquals(OldEntity, NewEntity))
+            {
+                // Updating in place an entity added but not saved yet: the queued Add already
+                // carries it, so queueing it again only made the save skip each copy with a
+                // "Key already added" warning.
+                context.NotifyChanges(NewEntity.GetType(), [NewEntity]);
+            }
             else if (oldEntityStatus == EntityStatus.Added)
             {
                 context._entityStatus.Remove(OldEntity, out var _);
