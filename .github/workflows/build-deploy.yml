@@ -11,6 +11,9 @@ jobs:
 
     runs-on: windows-latest  # For a list of available runner types, refer to
                              # https://help.github.com/en/actions/reference/workflow-syntax-for-github-actions#jobsjob_idruns-on
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for NuGet trusted publishing
 
     env:
       Solution_Name: ./src/ReactorData.sln
@@ -40,7 +43,16 @@ jobs:
     - name: Test the solution
       run: dotnet test $env:Solution_Name -c Release
 
+    # Trusted publishing: exchange the workflow's OIDC token for a short-lived (1 hour) API key,
+    # right before pushing. Requires a trusted publishing policy on nuget.org for this repository
+    # and workflow file; NUGET_USER is the nuget.org profile name that owns the packages.
+    - name: NuGet login (OIDC to temporary API key)
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
     - name: Push Package to NuGet.org
-      run: dotnet nuget push **/*.nupkg -k ${{ secrets.NUGETAPIKEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
+      run: dotnet nuget push **/*.nupkg -k ${{ steps.nuget-login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json --skip-duplicate
 
       
